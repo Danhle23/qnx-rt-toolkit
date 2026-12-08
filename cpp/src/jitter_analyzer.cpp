@@ -37,6 +37,7 @@ void print_usage(const char* prog) noexcept {
 
 bool sleep_until_ns(uint64_t target_ns, uint64_t period_ns) noexcept {
 #if defined(__QNXNTO__) || defined(__linux__)
+    (void)period_ns;
     struct timespec abs_ts {};
     abs_ts.tv_sec = static_cast<time_t>(target_ns / 1000000000ULL);
     abs_ts.tv_nsec = static_cast<long>(target_ns % 1000000000ULL);

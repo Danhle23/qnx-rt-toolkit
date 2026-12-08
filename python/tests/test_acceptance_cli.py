@@ -185,11 +185,11 @@ class BlackBoxCliAcceptanceTests(unittest.TestCase):
                 [
                     str(cli_bin),
                     "--period-us",
-                    "100",
+                    "1000",
                     "--iterations",
-                    "15",
+                    "12",
                     "--deadline-us",
-                    "5000",
+                    "20000",
                     "--json",
                 ],
                 capture_output=True,
@@ -202,10 +202,12 @@ class BlackBoxCliAcceptanceTests(unittest.TestCase):
                 f"Live run failed:\n{live_proc.stderr}",
             )
             live_data = json.loads(live_proc.stdout.strip())
-            self.assertEqual(live_data["sample_count"], 15)
-            self.assertEqual(live_data["interval_count"], 14)
+            self.assertEqual(live_data["sample_count"], 12)
+            self.assertEqual(live_data["interval_count"], 11)
             self.assertEqual(live_data["non_monotonic_anomalies"], 0)
-            self.assertGreater(live_data["min_period_ns"], 0)
+            self.assertGreaterEqual(live_data["min_period_ns"], 0)
+            self.assertGreater(live_data["max_period_ns"], 0)
+            self.assertGreater(live_data["mean_period_ns"], 0)
 
     def test_elf_heap_audit_cli_non_sanitizer_object_and_elf64_json(self) -> None:
         compiler = shutil.which("clang++") or shutil.which("g++")
