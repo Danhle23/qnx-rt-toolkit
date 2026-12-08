@@ -1,0 +1,65 @@
+name: qnx-rt-toolkit CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  linux-clang-sanitizers-and-elf-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake
+
+      - name: Build and run C++17 tests with ASan and UBSan
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Wconversion -Wshadow -Werror -fsanitize=address,undefined -Icpp/include cpp/tests/test_jitter_analyzer.cpp -o /tmp/qnx_jitter_tests
+          /tmp/qnx_jitter_tests
+
+      - name: Build and run CLI with ASan and UBSan
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Wconversion -Wshadow -Werror -fsanitize=address,undefined -Icpp/include cpp/src/jitter_analyzer.cpp -o /tmp/qnx_jitter_cli
+          /tmp/qnx_jitter_cli --period-us 100 --iterations 50 --deadline-us 500 --json
+
+      - name: Build non-sanitizer ELF64 object and audit heap symbols
+        run: |
+          clang++ -std=c++17 -O2 -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wshadow -Werror -c cpp/src/jitter_analyzer.cpp -Icpp/include -o /tmp/jitter_cli.o
+          PYTHONPATH=python python3 -m qnx_rt_toolkit.elf_heap_audit /tmp/jitter_cli.o --json
+
+      - name: Build and test with CMake and CTest
+        run: |
+          cmake -S . -B build
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+
+      - name: Run Python unit tests and host CLI checks
+        run: |
+          PYTHONPATH=python python3 -m unittest discover -s python/tests -p "test_*.py" -v
+          PYTHONPATH=python python3 -m qnx_rt_toolkit.qnx_host_check --json
+          PYTHONPATH=python python3 -m qnx_rt_toolkit.qemu_aarch64_flow --ifs /tmp/qnx8-aarch64le.ifs --accel auto --dry-run --json
+
+  macos-ubsan-and-python:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run C++17 tests with UBSan
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Wconversion -Wshadow -Werror -fsanitize=undefined -Icpp/include cpp/tests/test_jitter_analyzer.cpp -o /tmp/qnx_jitter_tests
+          /tmp/qnx_jitter_tests
+
+      - name: Build and test with CMake and CTest
+        run: |
+          cmake -S . -B build
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+
+      - name: Run Python unit tests
+        run: |
+          PYTHONPATH=python python3 -m unittest discover -s python/tests -p "test_*.py" -v
